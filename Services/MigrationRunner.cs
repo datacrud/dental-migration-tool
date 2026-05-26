@@ -532,7 +532,7 @@ public class MigrationRunner
                     @TenantId,
                     1,
                     ROW_NUMBER() OVER (ORDER BY src.PatientId),
-                    ISNULL(src.Created, @Now),
+                    @Now,
                     @CreatedBy,
                     0
                 FROM [{src}].dbo.PatientMedicalInfo src
