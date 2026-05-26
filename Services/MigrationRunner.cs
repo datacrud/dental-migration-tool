@@ -68,9 +68,9 @@ public class MigrationRunner
                     LOWER(CAST(src.Id AS NVARCHAR(128))),
                     'SVC-' + RIGHT('00000' + CAST(ROW_NUMBER() OVER (ORDER BY src.Name) AS NVARCHAR(10)), 5),
                     src.Name,
-                    src.Category,
+                    NULL,                           -- Category: not in source
                     TRY_CAST(src.Charge AS FLOAT),
-                    src.Note,
+                    NULL,                           -- Note: not in source
                     1,
                     @BranchId,
                     @CompanyId,
