@@ -516,6 +516,57 @@ public class MigrationRunner
             log($"  → Inserted: {inserted}");
         }
 
+        // ── Step 10: Patient Medical Conditions ─────────────────────────────────
+        log("Step 10: Migrating Patient Medical Conditions...");
+        {
+            var sql = $"""
+                INSERT INTO dbo.DentalPatientMedicalCondition
+                    (Id, DentalPatientId, MedicalConditionId,
+                     BranchId, CompanyId, TenantId, Active, [Order], Created, CreatedBy, IsDeleted)
+                SELECT
+                    LOWER(CAST(src.Id AS NVARCHAR(128))),
+                    LOWER(CAST(src.PatientId AS NVARCHAR(128))),
+                    LOWER(CAST(src.MedicalInfoId AS NVARCHAR(128))),
+                    @BranchId,
+                    @CompanyId,
+                    @TenantId,
+                    1,
+                    ROW_NUMBER() OVER (ORDER BY src.PatientId),
+                    ISNULL(src.Created, @Now),
+                    @CreatedBy,
+                    0
+                FROM [{src}].dbo.PatientMedicalInfo src
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM dbo.DentalPatientMedicalCondition tgt
+                    WHERE tgt.Id = LOWER(CAST(src.Id AS NVARCHAR(128)))
+                )
+                AND EXISTS (
+                    SELECT 1 FROM dbo.DentalPatient dp
+                    WHERE dp.Id = LOWER(CAST(src.PatientId AS NVARCHAR(128)))
+                      AND dp.TenantId = @TenantId
+                )
+                AND EXISTS (
+                    SELECT 1 FROM dbo.MedicalCondition mc
+                    WHERE mc.Id = LOWER(CAST(src.MedicalInfoId AS NVARCHAR(128)))
+                      AND mc.TenantId = @TenantId
+                )
+                """;
+
+            int inserted = await db.NonQueryAsync(conn, sql,
+                P("@BranchId", config.BranchId),
+                P("@CompanyId", config.CompanyId),
+                P("@TenantId", config.TenantId),
+                P("@Now", now),
+                P("@CreatedBy", config.CreatedBy));
+
+            int total = await db.ScalarAsync<int>(conn,
+                $"SELECT COUNT(*) FROM [{src}].dbo.PatientMedicalInfo");
+            int skipped = total - inserted;
+
+            results.Add(new StepResult { StepName = "Patient Medical Conditions", Inserted = inserted, Skipped = skipped });
+            log($"  → Inserted: {inserted}, Skipped: {skipped}");
+        }
+
         return results;
     }
 

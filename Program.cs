@@ -403,7 +403,8 @@ var stepNames = new[]
     "Appointments",
     "Prescription Payments",
     "Legacy Treatments",
-    "Treatment Services"
+    "Treatment Services",
+    "Patient Medical Conditions"
 };
 
 int currentStep = 0;
@@ -485,13 +486,14 @@ AnsiConsole.WriteLine();
 // Map step results to source counts for side-by-side comparison
 var verifyMappings = new[]
 {
-    ("Medical Conditions",   "Medical Conditions"),
-    ("Dental Services",      "Dental Services"),
-    ("Dental Patients",      "Patients"),
-    ("Dental Prescriptions", "Prescriptions"),
-    ("Prescription Services","Prescription Items"),
-    ("Appointments",         "Appointments"),
-    ("Prescription Payments","Payments"),
+    ("Medical Conditions",        "Medical Conditions"),
+    ("Dental Services",           "Dental Services"),
+    ("Dental Patients",           "Patients"),
+    ("Dental Prescriptions",      "Prescriptions"),
+    ("Prescription Services",     "Prescription Items"),
+    ("Appointments",              "Appointments"),
+    ("Prescription Payments",     "Payments"),
+    ("Patient Medical Conditions","Patient Conditions"),
 };
 
 var summaryTable = new Table()
