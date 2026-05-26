@@ -212,8 +212,18 @@ public class MigrationRunner
                 $"SELECT COUNT(*) FROM [{src}].dbo.Prescription");
             int skipped = total - inserted;
 
-            string? warning = skipped > 0
-                ? $"{skipped} prescriptions skipped (patient not found or already migrated)"
+            // Only warn about truly orphaned prescriptions (patient not in target DB at all)
+            int orphaned = await db.ScalarAsync<int>(conn, $"""
+                SELECT COUNT(*) FROM [{src}].dbo.Prescription src
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM dbo.DentalPatient dp
+                    WHERE dp.Id = LOWER(CAST(src.PatientId AS NVARCHAR(128)))
+                      AND dp.TenantId = @TenantId
+                )
+                """, P("@TenantId", config.TenantId));
+
+            string? warning = orphaned > 0
+                ? $"{orphaned} prescription(s) have no matching patient — check source data"
                 : null;
 
             results.Add(new StepResult { StepName = "Dental Prescriptions", Inserted = inserted, Skipped = skipped, Warning = warning });
