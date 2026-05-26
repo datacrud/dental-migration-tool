@@ -35,7 +35,7 @@ public class MigrationRunner
                     ISNULL(src.Created, @Now),
                     @CreatedBy,
                     0
-                FROM [{src}].dbo.MedicalInfoes src
+                FROM [{src}].dbo.MedicalInfo src
                 WHERE NOT EXISTS (
                     SELECT 1 FROM dbo.MedicalCondition tgt
                     WHERE tgt.Id = LOWER(CAST(src.Id AS NVARCHAR(128)))
@@ -50,7 +50,7 @@ public class MigrationRunner
                 P("@CreatedBy", config.CreatedBy));
 
             int total = await db.ScalarAsync<int>(conn,
-                $"SELECT COUNT(*) FROM [{src}].dbo.MedicalInfoes");
+                $"SELECT COUNT(*) FROM [{src}].dbo.MedicalInfo");
             int skipped = total - inserted;
 
             results.Add(new StepResult { StepName = "Medical Conditions", Inserted = inserted, Skipped = skipped });
@@ -80,7 +80,7 @@ public class MigrationRunner
                     ISNULL(src.Created, @Now),
                     @CreatedBy,
                     0
-                FROM [{src}].dbo.MedicalServices src
+                FROM [{src}].dbo.MedicalService src
                 WHERE NOT EXISTS (
                     SELECT 1 FROM dbo.DentalService tgt
                     WHERE tgt.Id = LOWER(CAST(src.Id AS NVARCHAR(128)))
@@ -95,7 +95,7 @@ public class MigrationRunner
                 P("@CreatedBy", config.CreatedBy));
 
             int total = await db.ScalarAsync<int>(conn,
-                $"SELECT COUNT(*) FROM [{src}].dbo.MedicalServices");
+                $"SELECT COUNT(*) FROM [{src}].dbo.MedicalService");
             int skipped = total - inserted;
 
             results.Add(new StepResult { StepName = "Dental Services", Inserted = inserted, Skipped = skipped });
@@ -129,7 +129,7 @@ public class MigrationRunner
                     ISNULL(src.Created, @Now),
                     @CreatedBy,
                     0
-                FROM [{src}].dbo.Patients src
+                FROM [{src}].dbo.Patient src
                 WHERE NOT EXISTS (
                     SELECT 1 FROM dbo.DentalPatient tgt
                     WHERE tgt.Id = LOWER(CAST(src.Id AS NVARCHAR(128)))
@@ -144,7 +144,7 @@ public class MigrationRunner
                 P("@CreatedBy", config.CreatedBy));
 
             int total = await db.ScalarAsync<int>(conn,
-                $"SELECT COUNT(*) FROM [{src}].dbo.Patients");
+                $"SELECT COUNT(*) FROM [{src}].dbo.Patient");
             int skipped = total - inserted;
 
             results.Add(new StepResult { StepName = "Dental Patients", Inserted = inserted, Skipped = skipped });
@@ -189,7 +189,7 @@ public class MigrationRunner
                     ISNULL(src.Created, @Now),
                     @CreatedBy,
                     0
-                FROM [{src}].dbo.Prescriptions src
+                FROM [{src}].dbo.Prescription src
                 WHERE NOT EXISTS (
                     SELECT 1 FROM dbo.DentalPrescription tgt
                     WHERE tgt.Id = LOWER(CAST(src.Id AS NVARCHAR(128)))
@@ -209,7 +209,7 @@ public class MigrationRunner
                 P("@CreatedBy", config.CreatedBy));
 
             int total = await db.ScalarAsync<int>(conn,
-                $"SELECT COUNT(*) FROM [{src}].dbo.Prescriptions");
+                $"SELECT COUNT(*) FROM [{src}].dbo.Prescription");
             int skipped = total - inserted;
 
             string? warning = skipped > 0
@@ -246,8 +246,8 @@ public class MigrationRunner
                     ISNULL(src.Created, @Now),
                     @CreatedBy,
                     0
-                FROM [{src}].dbo.PatientMedicalServices src
-                LEFT JOIN [{src}].dbo.MedicalServices svc
+                FROM [{src}].dbo.PatientMedicalService src
+                LEFT JOIN [{src}].dbo.MedicalService svc
                     ON svc.Id = src.MedicalServiceId
                 WHERE NOT EXISTS (
                     SELECT 1 FROM dbo.DentalPrescriptionService tgt
@@ -268,7 +268,7 @@ public class MigrationRunner
                 P("@CreatedBy", config.CreatedBy));
 
             int total = await db.ScalarAsync<int>(conn,
-                $"SELECT COUNT(*) FROM [{src}].dbo.PatientMedicalServices");
+                $"SELECT COUNT(*) FROM [{src}].dbo.PatientMedicalService");
             int skipped = total - inserted;
 
             results.Add(new StepResult { StepName = "Prescription Services", Inserted = inserted, Skipped = skipped });
@@ -310,7 +310,7 @@ public class MigrationRunner
                     ISNULL(src.Created, @Now),
                     @CreatedBy,
                     0
-                FROM [{src}].dbo.Appointments src
+                FROM [{src}].dbo.Appointment src
                 WHERE NOT EXISTS (
                     SELECT 1 FROM dbo.DentalAppointment tgt
                     WHERE tgt.Id = LOWER(CAST(src.Id AS NVARCHAR(128)))
@@ -326,7 +326,7 @@ public class MigrationRunner
                 P("@CreatedBy", config.CreatedBy));
 
             int total = await db.ScalarAsync<int>(conn,
-                $"SELECT COUNT(*) FROM [{src}].dbo.Appointments");
+                $"SELECT COUNT(*) FROM [{src}].dbo.Appointment");
             int skipped = total - inserted;
 
             results.Add(new StepResult { StepName = "Appointments", Inserted = inserted, Skipped = skipped });
@@ -355,7 +355,7 @@ public class MigrationRunner
                     ISNULL(src.Created, @Now),
                     @CreatedBy,
                     0
-                FROM [{src}].dbo.Payments src
+                FROM [{src}].dbo.Payment src
                 WHERE NOT EXISTS (
                     SELECT 1 FROM dbo.DentalPrescriptionPayment tgt
                     WHERE tgt.Id = LOWER(CAST(src.Id AS NVARCHAR(128)))
@@ -375,7 +375,7 @@ public class MigrationRunner
                 P("@CreatedBy", config.CreatedBy));
 
             int total = await db.ScalarAsync<int>(conn,
-                $"SELECT COUNT(*) FROM [{src}].dbo.Payments");
+                $"SELECT COUNT(*) FROM [{src}].dbo.Payment");
             int skipped = total - inserted;
 
             results.Add(new StepResult { StepName = "Prescription Payments", Inserted = inserted, Skipped = skipped });

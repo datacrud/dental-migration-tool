@@ -55,7 +55,7 @@ The output will be a single `dental-migration.exe` in `./publish/` — copy it a
 
 | Source Table | Target Table | Notes |
 |---|---|---|
-| `MedicalInfoes` | `DentalCondition` | IDs preserved |
+| `MedicalInfoes` | `MedicalCondition` | IDs preserved |
 | `MedicalServices` | `DentalService` | IDs preserved; `Charge` cast from nvarchar |
 | `Patients` | `DentalPatient` | Old `Code` stored in `LegacyCode`; new `Code` left NULL |
 | `Prescriptions` | `DentalPrescription` | IDs preserved; `VisitDate` = source `Created` |
@@ -107,4 +107,4 @@ DentalMigrationTool/
 
 ## License
 
-Internal tooling — not for public distribution.
+MIT — free to use, modify, and distribute.

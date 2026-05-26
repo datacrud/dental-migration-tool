@@ -134,7 +134,7 @@ public static class TenantService
             SELECT
                 LOWER(CAST(Id AS NVARCHAR(128))) AS Id,
                 Name
-            FROM dbo.Doctors
+            FROM dbo.Doctor
             ORDER BY Name
             """;
 
@@ -152,14 +152,14 @@ public static class TenantService
     {
         var tables = new[]
         {
-            ("Medical Conditions", "SELECT COUNT(*) FROM dbo.MedicalInfoes"),
-            ("Dental Services",    "SELECT COUNT(*) FROM dbo.MedicalServices"),
-            ("Patients",           "SELECT COUNT(*) FROM dbo.Patients"),
-            ("Prescriptions",      "SELECT COUNT(*) FROM dbo.Prescriptions"),
-            ("Prescription Items", "SELECT COUNT(*) FROM dbo.PatientMedicalServices"),
-            ("Appointments",       "SELECT COUNT(*) FROM dbo.Appointments"),
-            ("Payments",           "SELECT COUNT(*) FROM dbo.Payments"),
-            ("Doctors",            "SELECT COUNT(*) FROM dbo.Doctors"),
+            ("Medical Conditions", "SELECT COUNT(*) FROM dbo.MedicalInfo"),
+            ("Dental Services",    "SELECT COUNT(*) FROM dbo.MedicalService"),
+            ("Patients",           "SELECT COUNT(*) FROM dbo.Patient"),
+            ("Prescriptions",      "SELECT COUNT(*) FROM dbo.Prescription"),
+            ("Prescription Items", "SELECT COUNT(*) FROM dbo.PatientMedicalService"),
+            ("Appointments",       "SELECT COUNT(*) FROM dbo.Appointment"),
+            ("Payments",           "SELECT COUNT(*) FROM dbo.Payment"),
+            ("Doctors",            "SELECT COUNT(*) FROM dbo.Doctor"),
         };
 
         var result = new List<SourceCounts>();
