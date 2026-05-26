@@ -13,5 +13,5 @@ public class MigrationConfig
     public string DefaultDoctorId { get; set; } = string.Empty;
     public string DefaultDoctorName { get; set; } = string.Empty;
     public Dictionary<string, string> DoctorMap { get; set; } = new();
-    public string CreatedBy { get; set; } = "migration";
+    public string? CreatedBy { get; set; } = null;
 }
