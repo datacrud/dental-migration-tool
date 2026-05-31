@@ -45,3 +45,30 @@ public class SourceCounts
     public string TableName { get; set; } = string.Empty;
     public int Count { get; set; }
 }
+
+public class MedicalConditionDuplicateRow
+{
+    public string NormalizedName { get; set; } = string.Empty;
+    public string KeeperId { get; set; } = string.Empty;
+    public string KeeperName { get; set; } = string.Empty;
+    public string DuplicateId { get; set; } = string.Empty;
+    public string DuplicateName { get; set; } = string.Empty;
+    public int AffectedLinks { get; set; }
+}
+
+public class MedicalConditionRepairPreview
+{
+    public string TenantId { get; set; } = string.Empty;
+    public int DuplicateConditionRows { get; set; }
+    public int DuplicateNameGroups { get; set; }
+    public int PatientConditionLinksToRepoint { get; set; }
+    public List<MedicalConditionDuplicateRow> TopRows { get; set; } = new();
+}
+
+public class MedicalConditionRepairResult
+{
+    public string TenantId { get; set; } = string.Empty;
+    public int RepointedPatientConditionLinks { get; set; }
+    public int SoftDeletedDuplicateConditions { get; set; }
+    public int DuplicateRowsDetected { get; set; }
+}

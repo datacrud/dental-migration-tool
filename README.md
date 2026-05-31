@@ -17,6 +17,13 @@ The tool guides you through a step-by-step interactive wizard (powered by [Spect
 7. Executes 9 migration steps in sequence with a live progress display.
 8. Prints a side-by-side verification summary (source vs migrated counts).
 
+It also supports tenant data repair mode for medical-condition duplicates:
+
+1. Select a tenant.
+2. Choose `Preview duplicate medical conditions (tenant)` to see impact only.
+3. Choose `Fix duplicate medical conditions (tenant)` to repoint patient links and soft-delete duplicate condition rows.
+4. Review automatic post-fix validation counts.
+
 All steps are **idempotent** — re-running the tool will skip already-migrated records via `NOT EXISTS` guards.
 
 ---
@@ -40,6 +47,16 @@ All steps are **idempotent** — re-running the tool will skip already-migrated 
 cd DentalMigrationTool
 dotnet run
 ```
+
+### Tenant duplicate medical-condition repair (in-app)
+
+1. Run `dotnet run`.
+2. Complete connection setup and tenant selection.
+3. At **Operation Mode**, choose one:
+	- `Preview duplicate medical conditions (tenant)`
+	- `Fix duplicate medical conditions (tenant)`
+4. In fix mode, confirm the action when prompted.
+5. Review result and post-fix duplicate counts shown by the app.
 
 ### Publish as a self-contained Windows executable
 

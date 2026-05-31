@@ -32,6 +32,10 @@ artifacts/
 # Publish output
 publish/
 
+# Publish profiles
+Properties/PublishProfiles/*.pubxml
+Properties/PublishProfiles/*.pubxml.user
+
 # OS files
 .DS_Store
 Thumbs.db

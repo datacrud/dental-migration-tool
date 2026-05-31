@@ -120,10 +120,190 @@ if (!AnsiConsole.Confirm($"Proceed with tenant [bold]{tenant.Name}[/] ({tenant.T
 
 AnsiConsole.WriteLine();
 
+bool ReturnToOperationMenu()
+{
+    AnsiConsole.WriteLine();
+    string next = AnsiConsole.Prompt(
+        new SelectionPrompt<string>()
+            .Title("[green]What do you want to do next?[/]")
+            .AddChoices(
+                "Back to operation menu",
+                "Exit app"));
+
+    return next == "Back to operation menu";
+}
+
 // ────────────────────────────────────────────────────────────────────────────
-// Step 3: Company & Branch
+// Step 3: Operation Mode
 // ────────────────────────────────────────────────────────────────────────────
-AnsiConsole.Write(new Rule("[bold yellow]Step 3: Company & Branch[/]"));
+OperationMenu:
+AnsiConsole.Write(new Rule("[bold yellow]Step 3: Operation Mode[/]"));
+AnsiConsole.WriteLine();
+
+string operation = AnsiConsole.Prompt(
+    new SelectionPrompt<string>()
+        .Title("[green]Choose operation:[/]")
+        .AddChoices(
+            "Run data migration",
+            "Preview duplicate medical conditions (tenant)",
+            "Fix duplicate medical conditions (tenant)",
+            "Exit app"));
+
+AnsiConsole.WriteLine();
+
+if (operation == "Exit app")
+{
+    AnsiConsole.MarkupLine("[grey]Exiting.[/]");
+    return 0;
+}
+
+if (operation != "Run data migration")
+{
+    var repairService = new MedicalConditionRepairService();
+    MedicalConditionRepairPreview preview = new();
+
+    await AnsiConsole.Status()
+        .Spinner(Spinner.Known.Dots)
+        .StartAsync("Analyzing tenant medical-condition duplicates...", async _ =>
+        {
+            preview = await repairService.PreviewAsync(db, tenant.Id, 200);
+        });
+
+    var repairSummary = new Table()
+        .Border(TableBorder.Rounded)
+        .AddColumn("[grey]Metric[/]")
+        .AddColumn(new TableColumn("[grey]Value[/]").RightAligned());
+
+    repairSummary.AddRow("Tenant Id", Markup.Escape(preview.TenantId));
+    repairSummary.AddRow("Duplicate condition rows", preview.DuplicateConditionRows.ToString("N0"));
+    repairSummary.AddRow("Duplicate name groups", preview.DuplicateNameGroups.ToString("N0"));
+    repairSummary.AddRow("Patient-condition links to repoint", preview.PatientConditionLinksToRepoint.ToString("N0"));
+
+    AnsiConsole.Write(new Rule("[bold yellow]Medical Condition Duplicate Preview[/]"));
+    AnsiConsole.Write(repairSummary);
+    AnsiConsole.WriteLine();
+
+    if (preview.TopRows.Count > 0)
+    {
+        var detailsTable = new Table()
+            .Border(TableBorder.Rounded)
+            .AddColumn("[grey]Normalized Name[/]")
+            .AddColumn("[grey]Keeper Name[/]")
+            .AddColumn("[grey]Duplicate Name[/]")
+            .AddColumn("[grey]Keeper Id[/]")
+            .AddColumn("[grey]Duplicate Id[/]")
+            .AddColumn(new TableColumn("[grey]Affected Links[/]").RightAligned());
+
+        foreach (var row in preview.TopRows)
+        {
+            detailsTable.AddRow(
+                Markup.Escape(row.NormalizedName),
+                Markup.Escape(row.KeeperName),
+                Markup.Escape(row.DuplicateName),
+                Markup.Escape(row.KeeperId),
+                Markup.Escape(row.DuplicateId),
+                row.AffectedLinks.ToString("N0"));
+        }
+
+        AnsiConsole.MarkupLine("[grey]Showing top duplicate rows (up to 200):[/]");
+        AnsiConsole.Write(detailsTable);
+        AnsiConsole.WriteLine();
+    }
+    else
+    {
+        AnsiConsole.MarkupLine("[green]No duplicate medical conditions detected for this tenant.[/]");
+    }
+
+    if (operation == "Preview duplicate medical conditions (tenant)")
+    {
+        AnsiConsole.MarkupLine("[bold green]Preview completed. No data changed.[/]");
+        if (ReturnToOperationMenu())
+            goto OperationMenu;
+        return 0;
+    }
+
+    if (preview.DuplicateConditionRows == 0)
+    {
+        AnsiConsole.MarkupLine("[green]Nothing to fix.[/]");
+        if (ReturnToOperationMenu())
+            goto OperationMenu;
+        return 0;
+    }
+
+    AnsiConsole.MarkupLine("[yellow]Fix mode will repoint patient links and soft-delete duplicate medical-condition rows for this tenant.[/]");
+    if (!AnsiConsole.Confirm("Proceed with fix now?"))
+    {
+        AnsiConsole.MarkupLine("[grey]Cancelled by user. No data changed.[/]");
+        if (ReturnToOperationMenu())
+            goto OperationMenu;
+        return 0;
+    }
+
+    MedicalConditionRepairResult repairResult = new();
+    await AnsiConsole.Status()
+        .Spinner(Spinner.Known.Dots)
+        .StartAsync("Applying tenant repair...", async _ =>
+        {
+            repairResult = await repairService.ApplyAsync(db, tenant.Id);
+        });
+
+    var resultTable = new Table()
+        .Border(TableBorder.Rounded)
+        .AddColumn("[grey]Action[/]")
+        .AddColumn(new TableColumn("[grey]Count[/]").RightAligned());
+
+    resultTable.AddRow("Duplicate rows detected", repairResult.DuplicateRowsDetected.ToString("N0"));
+    resultTable.AddRow("Patient-condition links repointed", repairResult.RepointedPatientConditionLinks.ToString("N0"));
+    resultTable.AddRow("Duplicate conditions soft-deleted", repairResult.SoftDeletedDuplicateConditions.ToString("N0"));
+
+    AnsiConsole.Write(new Rule("[bold yellow]Fix Result[/]"));
+    AnsiConsole.Write(resultTable);
+    AnsiConsole.WriteLine();
+
+    MedicalConditionRepairPreview postPreview = new();
+    await AnsiConsole.Status()
+        .Spinner(Spinner.Known.Dots)
+        .StartAsync("Running post-fix validation...", async _ =>
+        {
+            postPreview = await repairService.PreviewAsync(db, tenant.Id, 50);
+        });
+
+    AnsiConsole.MarkupLine($"[grey]Post-fix duplicate rows:[/] [bold]{postPreview.DuplicateConditionRows:N0}[/]");
+    AnsiConsole.MarkupLine($"[grey]Post-fix duplicate groups:[/] [bold]{postPreview.DuplicateNameGroups:N0}[/]");
+
+    using (var fixConn = db.OpenTargetAsync())
+    {
+        int activeMedicalConditions = await db.ScalarAsync<int>(fixConn,
+            "SELECT COUNT(*) FROM dbo.MedicalCondition WHERE TenantId = @TenantId AND IsDeleted = 0",
+            new Microsoft.Data.SqlClient.SqlParameter("@TenantId", tenant.Id));
+
+        int activePatientConditionLinks = await db.ScalarAsync<int>(fixConn,
+            "SELECT COUNT(*) FROM dbo.DentalPatientMedicalCondition WHERE TenantId = @TenantId AND IsDeleted = 0",
+            new Microsoft.Data.SqlClient.SqlParameter("@TenantId", tenant.Id));
+
+        var fixCountTable = new Table()
+            .Border(TableBorder.Rounded)
+            .AddColumn("[grey]Resultant Table[/]")
+            .AddColumn(new TableColumn("[grey]Active Count[/]").RightAligned());
+
+        fixCountTable.AddRow("MedicalCondition", activeMedicalConditions.ToString("N0"));
+        fixCountTable.AddRow("DentalPatientMedicalCondition", activePatientConditionLinks.ToString("N0"));
+
+        AnsiConsole.Write(new Rule("[bold yellow]Post-Fix Resultant Counts[/]"));
+        AnsiConsole.Write(fixCountTable);
+        AnsiConsole.WriteLine();
+    }
+
+    AnsiConsole.MarkupLine("[bold green]Tenant repair completed.[/]");
+    if (ReturnToOperationMenu())
+        goto OperationMenu;
+    return 0;
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// Step 4: Company & Branch
+// ────────────────────────────────────────────────────────────────────────────
+AnsiConsole.Write(new Rule("[bold yellow]Step 4: Company & Branch[/]"));
 AnsiConsole.WriteLine();
 
 List<CompanyInfo> companies = new();
@@ -380,6 +560,8 @@ AnsiConsole.WriteLine();
 if (!AnsiConsole.Confirm("[bold]Proceed with migration?[/] (This will INSERT records into RecoCRM)"))
 {
     AnsiConsole.MarkupLine("[grey]Migration cancelled.[/]");
+    if (ReturnToOperationMenu())
+        goto OperationMenu;
     return 0;
 }
 
@@ -463,6 +645,8 @@ catch (Exception ex)
     AnsiConsole.WriteException(ex);
     AnsiConsole.WriteLine();
     AnsiConsole.MarkupLine("[yellow]The migration is idempotent — you can re-run after fixing the issue.[/]");
+    if (ReturnToOperationMenu())
+        goto OperationMenu;
     return 1;
 }
 
@@ -575,6 +759,38 @@ using (var conn = db.OpenTargetAsync())
     }
 
     AnsiConsole.MarkupLine($"[grey]Appointments assigned to default doctor ([bold]{config.DefaultDoctorName}[/]): {defaultDoctorAppts:N0}[/]");
+
+    var resultantCounts = new List<(string TableName, int Count)>
+    {
+        ("MedicalCondition", await db.ScalarAsync<int>(conn,
+            "SELECT COUNT(*) FROM dbo.MedicalCondition WHERE TenantId = @TenantId AND IsDeleted = 0",
+            new Microsoft.Data.SqlClient.SqlParameter("@TenantId", config.TenantId))),
+        ("DentalService", await db.ScalarAsync<int>(conn,
+            "SELECT COUNT(*) FROM dbo.DentalService WHERE TenantId = @TenantId AND IsDeleted = 0",
+            new Microsoft.Data.SqlClient.SqlParameter("@TenantId", config.TenantId))),
+        ("DentalPatient", await db.ScalarAsync<int>(conn,
+            "SELECT COUNT(*) FROM dbo.DentalPatient WHERE TenantId = @TenantId AND IsDeleted = 0",
+            new Microsoft.Data.SqlClient.SqlParameter("@TenantId", config.TenantId))),
+        ("DentalPrescription", await db.ScalarAsync<int>(conn,
+            "SELECT COUNT(*) FROM dbo.DentalPrescription WHERE TenantId = @TenantId AND IsDeleted = 0",
+            new Microsoft.Data.SqlClient.SqlParameter("@TenantId", config.TenantId))),
+        ("DentalPatientMedicalCondition", await db.ScalarAsync<int>(conn,
+            "SELECT COUNT(*) FROM dbo.DentalPatientMedicalCondition WHERE TenantId = @TenantId AND IsDeleted = 0",
+            new Microsoft.Data.SqlClient.SqlParameter("@TenantId", config.TenantId)))
+    };
+
+    var resultantTable = new Table()
+        .Border(TableBorder.Rounded)
+        .AddColumn("[grey]Resultant Table[/]")
+        .AddColumn(new TableColumn("[grey]Active Count[/]").RightAligned());
+
+    foreach (var row in resultantCounts)
+    {
+        resultantTable.AddRow(row.TableName, row.Count.ToString("N0"));
+    }
+
+    AnsiConsole.Write(new Rule("[bold yellow]Post-Migration Resultant Counts[/]"));
+    AnsiConsole.Write(resultantTable);
 }
 
 AnsiConsole.WriteLine();
@@ -582,5 +798,7 @@ AnsiConsole.MarkupLine("[bold green]Migration complete![/]");
 AnsiConsole.MarkupLine($"[grey]Tenant:[/] [bold]{config.TenantName}[/]  [grey]Company:[/] [bold]{selectedCompany.Name}[/]  [grey]Branch:[/] [bold]{selectedBranch.Name}[/]");
 AnsiConsole.MarkupLine("[grey]You can re-run this tool safely — all steps are idempotent (NOT EXISTS guards).[/]");
 AnsiConsole.WriteLine();
+if (ReturnToOperationMenu())
+    goto OperationMenu;
 
 return 0;
