@@ -72,3 +72,33 @@ public class MedicalConditionRepairResult
     public int SoftDeletedDuplicateConditions { get; set; }
     public int DuplicateRowsDetected { get; set; }
 }
+
+public class DentalServiceDuplicateRow
+{
+    public string NormalizedName { get; set; } = string.Empty;
+    public string KeeperId { get; set; } = string.Empty;
+    public string KeeperName { get; set; } = string.Empty;
+    public string DuplicateId { get; set; } = string.Empty;
+    public string DuplicateName { get; set; } = string.Empty;
+    public int AffectedPrescriptionLinks { get; set; }
+    public int AffectedTreatmentLinks { get; set; }
+}
+
+public class DentalServiceRepairPreview
+{
+    public string TenantId { get; set; } = string.Empty;
+    public int DuplicateServiceRows { get; set; }
+    public int DuplicateNameGroups { get; set; }
+    public int PrescriptionLinksToRepoint { get; set; }
+    public int TreatmentLinksToRepoint { get; set; }
+    public List<DentalServiceDuplicateRow> TopRows { get; set; } = new();
+}
+
+public class DentalServiceRepairResult
+{
+    public string TenantId { get; set; } = string.Empty;
+    public int DuplicateRowsDetected { get; set; }
+    public int RepointedPrescriptionServiceLinks { get; set; }
+    public int RepointedTreatmentServiceLinks { get; set; }
+    public int SoftDeletedDuplicateServices { get; set; }
+}

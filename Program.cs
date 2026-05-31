@@ -147,6 +147,8 @@ string operation = AnsiConsole.Prompt(
             "Run data migration",
             "Preview duplicate medical conditions (tenant)",
             "Fix duplicate medical conditions (tenant)",
+            "Preview duplicate dental services (tenant)",
+            "Fix duplicate dental services (tenant)",
             "Exit app"));
 
 AnsiConsole.WriteLine();
@@ -157,7 +159,159 @@ if (operation == "Exit app")
     return 0;
 }
 
-if (operation != "Run data migration")
+if (operation is "Preview duplicate dental services (tenant)" or "Fix duplicate dental services (tenant)")
+{
+    var repairService = new DentalServiceRepairService();
+    DentalServiceRepairPreview preview = new();
+
+    await AnsiConsole.Status()
+        .Spinner(Spinner.Known.Dots)
+        .StartAsync("Analyzing tenant dental-service duplicates...", async _ =>
+        {
+            preview = await repairService.PreviewAsync(db, tenant.Id, 200);
+        });
+
+    var repairSummary = new Table()
+        .Border(TableBorder.Rounded)
+        .AddColumn("[grey]Metric[/]")
+        .AddColumn(new TableColumn("[grey]Value[/]").RightAligned());
+
+    repairSummary.AddRow("Tenant Id", Markup.Escape(preview.TenantId));
+    repairSummary.AddRow("Duplicate service rows", preview.DuplicateServiceRows.ToString("N0"));
+    repairSummary.AddRow("Duplicate name groups", preview.DuplicateNameGroups.ToString("N0"));
+    repairSummary.AddRow("Prescription-service links to repoint", preview.PrescriptionLinksToRepoint.ToString("N0"));
+    repairSummary.AddRow("Treatment-service links to repoint", preview.TreatmentLinksToRepoint.ToString("N0"));
+
+    AnsiConsole.Write(new Rule("[bold yellow]Dental Service Duplicate Preview[/]"));
+    AnsiConsole.Write(repairSummary);
+    AnsiConsole.WriteLine();
+
+    if (preview.TopRows.Count > 0)
+    {
+        var detailsTable = new Table()
+            .Border(TableBorder.Rounded)
+            .AddColumn("[grey]Normalized Name[/]")
+            .AddColumn("[grey]Keeper Name[/]")
+            .AddColumn("[grey]Duplicate Name[/]")
+            .AddColumn(new TableColumn("[grey]Rx Links[/]").RightAligned())
+            .AddColumn(new TableColumn("[grey]Tx Links[/]").RightAligned())
+            .AddColumn("[grey]Keeper Id[/]")
+            .AddColumn("[grey]Duplicate Id[/]");
+
+        foreach (var row in preview.TopRows)
+        {
+            detailsTable.AddRow(
+                Markup.Escape(row.NormalizedName),
+                Markup.Escape(row.KeeperName),
+                Markup.Escape(row.DuplicateName),
+                row.AffectedPrescriptionLinks.ToString("N0"),
+                row.AffectedTreatmentLinks.ToString("N0"),
+                Markup.Escape(row.KeeperId),
+                Markup.Escape(row.DuplicateId));
+        }
+
+        AnsiConsole.MarkupLine("[grey]Showing top duplicate rows (up to 200):[/]");
+        AnsiConsole.Write(detailsTable);
+        AnsiConsole.WriteLine();
+    }
+    else
+    {
+        AnsiConsole.MarkupLine("[green]No duplicate dental services detected for this tenant.[/]");
+    }
+
+    if (operation == "Preview duplicate dental services (tenant)")
+    {
+        AnsiConsole.MarkupLine("[bold green]Preview completed. No data changed.[/]");
+        if (ReturnToOperationMenu())
+            goto OperationMenu;
+        return 0;
+    }
+
+    if (preview.DuplicateServiceRows == 0)
+    {
+        AnsiConsole.MarkupLine("[green]Nothing to fix.[/]");
+        if (ReturnToOperationMenu())
+            goto OperationMenu;
+        return 0;
+    }
+
+    AnsiConsole.MarkupLine("[yellow]Fix mode will repoint dependent links and soft-delete duplicate dental-service rows for this tenant.[/]");
+    if (!AnsiConsole.Confirm("Proceed with fix now?"))
+    {
+        AnsiConsole.MarkupLine("[grey]Cancelled by user. No data changed.[/]");
+        if (ReturnToOperationMenu())
+            goto OperationMenu;
+        return 0;
+    }
+
+    DentalServiceRepairResult repairResult = new();
+    await AnsiConsole.Status()
+        .Spinner(Spinner.Known.Dots)
+        .StartAsync("Applying tenant repair...", async _ =>
+        {
+            repairResult = await repairService.ApplyAsync(db, tenant.Id);
+        });
+
+    var resultTable = new Table()
+        .Border(TableBorder.Rounded)
+        .AddColumn("[grey]Action[/]")
+        .AddColumn(new TableColumn("[grey]Count[/]").RightAligned());
+
+    resultTable.AddRow("Duplicate rows detected", repairResult.DuplicateRowsDetected.ToString("N0"));
+    resultTable.AddRow("Prescription-service links repointed", repairResult.RepointedPrescriptionServiceLinks.ToString("N0"));
+    resultTable.AddRow("Treatment-service links repointed", repairResult.RepointedTreatmentServiceLinks.ToString("N0"));
+    resultTable.AddRow("Duplicate dental services soft-deleted", repairResult.SoftDeletedDuplicateServices.ToString("N0"));
+
+    AnsiConsole.Write(new Rule("[bold yellow]Fix Result[/]"));
+    AnsiConsole.Write(resultTable);
+    AnsiConsole.WriteLine();
+
+    DentalServiceRepairPreview postPreview = new();
+    await AnsiConsole.Status()
+        .Spinner(Spinner.Known.Dots)
+        .StartAsync("Running post-fix validation...", async _ =>
+        {
+            postPreview = await repairService.PreviewAsync(db, tenant.Id, 50);
+        });
+
+    AnsiConsole.MarkupLine($"[grey]Post-fix duplicate rows:[/] [bold]{postPreview.DuplicateServiceRows:N0}[/]");
+    AnsiConsole.MarkupLine($"[grey]Post-fix duplicate groups:[/] [bold]{postPreview.DuplicateNameGroups:N0}[/]");
+
+    using (var fixConn = db.OpenTargetAsync())
+    {
+        int activeDentalServices = await db.ScalarAsync<int>(fixConn,
+            "SELECT COUNT(*) FROM dbo.DentalService WHERE TenantId = @TenantId AND IsDeleted = 0",
+            new Microsoft.Data.SqlClient.SqlParameter("@TenantId", tenant.Id));
+
+        int activeRxLinks = await db.ScalarAsync<int>(fixConn,
+            "SELECT COUNT(*) FROM dbo.DentalPrescriptionService WHERE TenantId = @TenantId AND IsDeleted = 0",
+            new Microsoft.Data.SqlClient.SqlParameter("@TenantId", tenant.Id));
+
+        int activeTxLinks = await db.ScalarAsync<int>(fixConn,
+            "SELECT COUNT(*) FROM dbo.DentalTreatmentService WHERE TenantId = @TenantId AND IsDeleted = 0",
+            new Microsoft.Data.SqlClient.SqlParameter("@TenantId", tenant.Id));
+
+        var fixCountTable = new Table()
+            .Border(TableBorder.Rounded)
+            .AddColumn("[grey]Resultant Table[/]")
+            .AddColumn(new TableColumn("[grey]Active Count[/]").RightAligned());
+
+        fixCountTable.AddRow("DentalService", activeDentalServices.ToString("N0"));
+        fixCountTable.AddRow("DentalPrescriptionService", activeRxLinks.ToString("N0"));
+        fixCountTable.AddRow("DentalTreatmentService", activeTxLinks.ToString("N0"));
+
+        AnsiConsole.Write(new Rule("[bold yellow]Post-Fix Resultant Counts[/]"));
+        AnsiConsole.Write(fixCountTable);
+        AnsiConsole.WriteLine();
+    }
+
+    AnsiConsole.MarkupLine("[bold green]Tenant repair completed.[/]");
+    if (ReturnToOperationMenu())
+        goto OperationMenu;
+    return 0;
+}
+
+if (operation is "Preview duplicate medical conditions (tenant)" or "Fix duplicate medical conditions (tenant)")
 {
     var repairService = new MedicalConditionRepairService();
     MedicalConditionRepairPreview preview = new();

@@ -267,12 +267,14 @@ public class MedicalConditionRepairService
                 TenantId = tenantId
             };
 
-            await using var reader = await cmd.ExecuteReaderAsync();
-            if (await reader.ReadAsync())
+            await using (var reader = await cmd.ExecuteReaderAsync())
             {
-                result.RepointedPatientConditionLinks = reader["RepointedPatientConditionLinks"] == DBNull.Value ? 0 : Convert.ToInt32(reader["RepointedPatientConditionLinks"]);
-                result.SoftDeletedDuplicateConditions = reader["SoftDeletedDuplicateConditions"] == DBNull.Value ? 0 : Convert.ToInt32(reader["SoftDeletedDuplicateConditions"]);
-                result.DuplicateRowsDetected = reader["DuplicateRowsDetected"] == DBNull.Value ? 0 : Convert.ToInt32(reader["DuplicateRowsDetected"]);
+                if (await reader.ReadAsync())
+                {
+                    result.RepointedPatientConditionLinks = reader["RepointedPatientConditionLinks"] == DBNull.Value ? 0 : Convert.ToInt32(reader["RepointedPatientConditionLinks"]);
+                    result.SoftDeletedDuplicateConditions = reader["SoftDeletedDuplicateConditions"] == DBNull.Value ? 0 : Convert.ToInt32(reader["SoftDeletedDuplicateConditions"]);
+                    result.DuplicateRowsDetected = reader["DuplicateRowsDetected"] == DBNull.Value ? 0 : Convert.ToInt32(reader["DuplicateRowsDetected"]);
+                }
             }
 
             await tx.CommitAsync();

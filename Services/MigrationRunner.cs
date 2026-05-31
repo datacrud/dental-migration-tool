@@ -91,6 +91,12 @@ public class MigrationRunner
                     SELECT 1 FROM dbo.DentalService tgt
                     WHERE tgt.Id = LOWER(CAST(src.Id AS NVARCHAR(128)))
                 )
+                AND NOT EXISTS (
+                    SELECT 1 FROM dbo.DentalService tgt
+                    WHERE tgt.TenantId = @TenantId
+                      AND tgt.IsDeleted = 0
+                      AND LOWER(LTRIM(RTRIM(tgt.Name))) = LOWER(LTRIM(RTRIM(src.Name)))
+                )
                 """;
 
             int inserted = await db.NonQueryAsync(conn, sql,
@@ -293,7 +299,7 @@ public class MigrationRunner
                     LOWER(CAST(src.Id AS NVARCHAR(128))),
                     LOWER(CAST(src.PrescriptionId AS NVARCHAR(128))),
                     LOWER(CAST(src.PatientId AS NVARCHAR(128))),
-                    LOWER(CAST(src.MedicalServiceId AS NVARCHAR(128))),
+                    map.TargetDentalServiceId,
                     NULL,
                     NULL,
                     ISNULL(src.Quantity, 1),
@@ -310,6 +316,20 @@ public class MigrationRunner
                 FROM [{src}].dbo.PatientMedicalService src
                 LEFT JOIN [{src}].dbo.MedicalService svc
                     ON svc.Id = src.MedicalServiceId
+                OUTER APPLY (
+                    SELECT TOP 1 ds.Id AS TargetDentalServiceId
+                    FROM dbo.DentalService ds
+                    WHERE ds.TenantId = @TenantId
+                      AND ds.IsDeleted = 0
+                      AND (
+                           ds.Id = LOWER(CAST(src.MedicalServiceId AS NVARCHAR(128)))
+                        OR LOWER(LTRIM(RTRIM(ds.Name))) = LOWER(LTRIM(RTRIM(svc.Name)))
+                      )
+                    ORDER BY CASE
+                        WHEN ds.Id = LOWER(CAST(src.MedicalServiceId AS NVARCHAR(128))) THEN 0
+                        ELSE 1
+                    END
+                ) map
                 WHERE NOT EXISTS (
                     SELECT 1 FROM dbo.DentalPrescriptionService tgt
                     WHERE tgt.Id = LOWER(CAST(src.Id AS NVARCHAR(128)))
@@ -319,6 +339,7 @@ public class MigrationRunner
                     WHERE dp.Id = LOWER(CAST(src.PrescriptionId AS NVARCHAR(128)))
                       AND dp.TenantId = @TenantId
                 )
+                                AND map.TargetDentalServiceId IS NOT NULL
                 """;
 
             int inserted = await db.NonQueryAsync(conn, sql,
