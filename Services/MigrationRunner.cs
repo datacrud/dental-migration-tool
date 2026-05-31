@@ -167,7 +167,7 @@ public class MigrationRunner
                     src.Code,
                     LOWER(CAST(src.PatientId AS NVARCHAR(128))),
                     NULL,
-                    NULL,
+                    @DefaultDoctorId,
                     ISNULL(src.Created, @Now),
                     ISNULL(src.TotalCharge, 0),
                     ISNULL(src.DiscountPercent, 0),
@@ -177,7 +177,7 @@ public class MigrationRunner
                     ISNULL(src.TotalPayable, 0),
                     ISNULL(src.TotalPaid, 0),
                     ISNULL(src.TotalDue, 0),
-                    NULL,
+                    'Cash',                         -- PaymentMethod: source had none, default Cash
                     NULL,
                     NULL,
                     CASE src.StatusId WHEN 2 THEN 2 ELSE 1 END,
@@ -206,6 +206,7 @@ public class MigrationRunner
                 P("@CompanyId", config.CompanyId),
                 P("@TenantId", config.TenantId),
                 P("@Now", now),
+                P("@DefaultDoctorId", config.DefaultDoctorId),
                 P("@CreatedBy", config.CreatedBy));
 
             int total = await db.ScalarAsync<int>(conn,
@@ -225,6 +226,50 @@ public class MigrationRunner
             string? warning = orphaned > 0
                 ? $"{orphaned} prescription(s) have no matching patient — check source data"
                 : null;
+
+            // Patch already-migrated prescriptions that have NULL PaymentMethod
+            int patched = await db.NonQueryAsync(conn,
+                """
+                UPDATE dbo.DentalPrescription
+                SET PaymentMethod = 'Cash'
+                WHERE TenantId = @TenantId
+                  AND IsDeleted = 0
+                  AND PaymentMethod IS NULL
+                """,
+                P("@TenantId", config.TenantId));
+
+            if (patched > 0)
+                log($"  → Patched PaymentMethod=Cash on {patched} existing prescription(s)");
+
+            // Patch already-migrated prescriptions that have NULL DoctorId
+            int patchedDoc = await db.NonQueryAsync(conn,
+                """
+                UPDATE dbo.DentalPrescription
+                SET DoctorId = @DefaultDoctorId
+                WHERE TenantId = @TenantId
+                  AND IsDeleted = 0
+                  AND DoctorId IS NULL
+                """,
+                P("@DefaultDoctorId", config.DefaultDoctorId),
+                P("@TenantId", config.TenantId));
+
+            if (patchedDoc > 0)
+                log($"  → Patched DoctorId on {patchedDoc} existing prescription(s)");
+
+            // Close prescriptions that have no outstanding due amount
+            int closed = await db.NonQueryAsync(conn,
+                """
+                UPDATE dbo.DentalPrescription
+                SET DentalPrescriptionStatus = 2
+                WHERE TenantId = @TenantId
+                  AND IsDeleted = 0
+                  AND ISNULL(TotalDue, 0) = 0
+                  AND DentalPrescriptionStatus <> 2
+                """,
+                P("@TenantId", config.TenantId));
+
+            if (closed > 0)
+                log($"  → Closed {closed} prescription(s) with no outstanding due");
 
             results.Add(new StepResult { StepName = "Dental Prescriptions", Inserted = inserted, Skipped = skipped, Warning = warning });
             log($"  → Inserted: {inserted}, Skipped: {skipped}");
@@ -405,7 +450,7 @@ public class MigrationRunner
                     LOWER(CAST(NEWID() AS NVARCHAR(128))),
                     'LEGACY-' + LEFT(dp.Id, 8),
                     dp.Id,
-                    NULL,
+                    @DefaultDoctorId,
                     'Migrated from legacy system',
                     NULL,
                     2,
@@ -441,9 +486,26 @@ public class MigrationRunner
                 P("@CompanyId", config.CompanyId),
                 P("@TenantId", config.TenantId),
                 P("@Now", now),
+                P("@DefaultDoctorId", config.DefaultDoctorId),
                 P("@CreatedBy", config.CreatedBy));
 
             log($"  → Treatments inserted: {insertedTreatments}");
+
+            // Patch already-migrated treatments that have NULL DoctorId
+            int patchedTreatDoc = await db.NonQueryAsync(conn,
+                """
+                UPDATE dbo.DentalTreatment
+                SET DoctorId = @DefaultDoctorId
+                WHERE TenantId = @TenantId
+                  AND IsDeleted = 0
+                  AND Code LIKE 'LEGACY-%'
+                  AND DoctorId IS NULL
+                """,
+                P("@DefaultDoctorId", config.DefaultDoctorId),
+                P("@TenantId", config.TenantId));
+
+            if (patchedTreatDoc > 0)
+                log($"  → Patched DoctorId on {patchedTreatDoc} existing treatment(s)");
 
             // Step 8b: Link prescriptions to their legacy treatment
             log("Step 8b: Linking prescriptions to treatments...");

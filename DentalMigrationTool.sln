@@ -1,0 +1,25 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 18
+VisualStudioVersion = 18.5.11716.220 stable
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DentalMigrationTool", "DentalMigrationTool.csproj", "{FB0F0FAD-92E8-C9A3-B504-054DE15E070B}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{FB0F0FAD-92E8-C9A3-B504-054DE15E070B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{FB0F0FAD-92E8-C9A3-B504-054DE15E070B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{FB0F0FAD-92E8-C9A3-B504-054DE15E070B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{FB0F0FAD-92E8-C9A3-B504-054DE15E070B}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {BF1ECF87-EF6E-4EAE-9561-51815E8C4B70}
+	EndGlobalSection
+EndGlobal
