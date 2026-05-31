@@ -174,4 +174,30 @@ public static class TenantService
 
         return result;
     }
+
+    public static async Task<List<SourceCounts>> GetDestinationCountsAsync(DbService db, string tenantId)
+    {
+        var tables = new[]
+        {
+            ("Medical Conditions",   "SELECT COUNT(*) FROM dbo.MedicalCondition WHERE IsDeleted = 0 AND LOWER(CAST(TenantId AS NVARCHAR(128))) = LOWER(@TenantId)"),
+            ("Dental Services",      "SELECT COUNT(*) FROM dbo.DentalService WHERE IsDeleted = 0 AND LOWER(CAST(TenantId AS NVARCHAR(128))) = LOWER(@TenantId)"),
+            ("Patients",             "SELECT COUNT(*) FROM dbo.DentalPatient WHERE IsDeleted = 0 AND LOWER(CAST(TenantId AS NVARCHAR(128))) = LOWER(@TenantId)"),
+            ("Prescriptions",        "SELECT COUNT(*) FROM dbo.DentalPrescription WHERE IsDeleted = 0 AND LOWER(CAST(TenantId AS NVARCHAR(128))) = LOWER(@TenantId)"),
+            ("Prescription Items",   "SELECT COUNT(*) FROM dbo.DentalPrescriptionService WHERE IsDeleted = 0 AND LOWER(CAST(TenantId AS NVARCHAR(128))) = LOWER(@TenantId)"),
+            ("Appointments",         "SELECT COUNT(*) FROM dbo.DentalAppointment WHERE IsDeleted = 0 AND LOWER(CAST(TenantId AS NVARCHAR(128))) = LOWER(@TenantId)"),
+            ("Payments",             "SELECT COUNT(*) FROM dbo.DentalPrescriptionPayment WHERE IsDeleted = 0 AND LOWER(CAST(TenantId AS NVARCHAR(128))) = LOWER(@TenantId)"),
+            ("Patient Conditions",   "SELECT COUNT(*) FROM dbo.DentalPatientMedicalCondition WHERE IsDeleted = 0 AND LOWER(CAST(TenantId AS NVARCHAR(128))) = LOWER(@TenantId)"),
+        };
+
+        var result = new List<SourceCounts>();
+        using var conn = db.OpenTargetAsync();
+
+        foreach (var (label, sql) in tables)
+        {
+            var count = await db.ScalarAsync<int>(conn, sql, new SqlParameter("@TenantId", tenantId));
+            result.Add(new SourceCounts { TableName = label, Count = count });
+        }
+
+        return result;
+    }
 }

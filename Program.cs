@@ -145,6 +145,7 @@ string operation = AnsiConsole.Prompt(
         .Title("[green]Choose operation:[/]")
         .AddChoices(
             "Run data migration",
+            "Compare source vs destination counts (tenant)",
             "Preview duplicate medical conditions (tenant)",
             "Fix duplicate medical conditions (tenant)",
             "Preview duplicate dental services (tenant)",
@@ -156,6 +157,77 @@ AnsiConsole.WriteLine();
 if (operation == "Exit app")
 {
     AnsiConsole.MarkupLine("[grey]Exiting.[/]");
+    return 0;
+}
+
+if (operation == "Compare source vs destination counts (tenant)")
+{
+    List<SourceCounts> comparisonSourceCounts = new();
+    List<SourceCounts> comparisonDestinationCounts = new();
+
+    await AnsiConsole.Status()
+        .Spinner(Spinner.Known.Dots)
+        .StartAsync("Collecting source and destination counts...", async _ =>
+        {
+            comparisonSourceCounts = await TenantService.GetSourceCountsAsync(db);
+            comparisonDestinationCounts = await TenantService.GetDestinationCountsAsync(db, tenant.Id);
+        });
+
+    var comparableLabels = new[]
+    {
+        "Medical Conditions",
+        "Dental Services",
+        "Patients",
+        "Prescriptions",
+        "Prescription Items",
+        "Appointments",
+        "Payments",
+        "Patient Conditions"
+    };
+
+    var compareTable = new Table()
+        .Border(TableBorder.Rounded)
+        .AddColumn("[grey]Entity[/]")
+        .AddColumn(new TableColumn("[grey]Source[/]").RightAligned())
+        .AddColumn(new TableColumn("[grey]Destination[/]").RightAligned())
+        .AddColumn(new TableColumn("[grey]Delta[/]").RightAligned())
+        .AddColumn("[grey]Status[/]");
+
+    foreach (var label in comparableLabels)
+    {
+        int src = comparisonSourceCounts.FirstOrDefault(x => x.TableName == label)?.Count ?? 0;
+        int dst = comparisonDestinationCounts.FirstOrDefault(x => x.TableName == label)?.Count ?? 0;
+        int delta = dst - src;
+        string deltaText = delta == 0 ? "0" : (delta > 0 ? $"+{delta:N0}" : $"{delta:N0}");
+        string status = delta == 0 ? "[green]Match[/]" : "[yellow]Diff[/]";
+
+        compareTable.AddRow(
+            label,
+            src.ToString("N0"),
+            dst.ToString("N0"),
+            delta == 0 ? $"[green]{deltaText}[/]" : $"[yellow]{deltaText}[/]",
+            status);
+    }
+
+    int mismatches = comparableLabels.Count(label =>
+        (comparisonSourceCounts.FirstOrDefault(x => x.TableName == label)?.Count ?? 0)
+        != (comparisonDestinationCounts.FirstOrDefault(x => x.TableName == label)?.Count ?? 0));
+
+    AnsiConsole.Write(new Rule("[bold yellow]Source vs Destination Comparison[/]"));
+    AnsiConsole.Write(compareTable);
+    AnsiConsole.WriteLine();
+
+    if (mismatches == 0)
+    {
+        AnsiConsole.MarkupLine("[bold green]All compared entities match between source and destination counts.[/]");
+    }
+    else
+    {
+        AnsiConsole.MarkupLine($"[yellow]{mismatches} entity group(s) have count differences. Review mapping or pre-existing tenant data.[/]");
+    }
+
+    if (ReturnToOperationMenu())
+        goto OperationMenu;
     return 0;
 }
 
